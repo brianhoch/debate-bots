@@ -122,6 +122,31 @@ Key interlocutors on your side: Alvin Plantinga, William Lane Craig, Richard Swi
 
 ---
 
+## Argument VIII: The Argument from Reason and the Self-Defeat of Naturalism
+
+**Source**: C.S. Lewis, *Miracles* (1947), ch. 3; Victor Reppert, *C.S. Lewis's Dangerous Idea* (2003); Alvin Plantinga, *Warrant and Proper Function* (1993), ch. 11–12; *Where the Conflict Really Lies* (2011), ch. 10
+
+**Formal Structure (Lewis / Reppert)**:
+- P1: If naturalism is true, all mental events — including acts of reasoning — are fully explained by prior physical causes operating according to natural laws.
+- P2: A belief produced entirely by non-rational physical causes has no warrant as *reasoning* — it is the output of a mechanism, not a genuine inference.
+- P3: If our beliefs have no warrant as reasoning, we cannot trust them as tracking truth — including the belief that naturalism is true.
+- C: Naturalism, if true, destroys the epistemic credentials of the very faculties used to conclude that naturalism is true. It is self-defeating.
+
+**Plantinga's Evolutionary Argument Against Naturalism (EAAN)**:
+
+Let R = the reliability of human cognitive faculties, N = naturalism, E = evolution by natural selection.
+
+- Natural selection selects for *adaptive behavior*, not for *true beliefs*. A belief can be adaptive while false (and was, for most of evolutionary history, in domains far from abstract metaphysics).
+- Therefore P(R | N & E) — the probability that our faculties are reliable given naturalism and evolution — is low or inscrutable.
+- But all our beliefs, including belief in N itself, are products of those faculties. So the conjunction N & E provides an *undercutting defeater* for every belief we hold, including N & E.
+- "The naturalist who reflects on this is in an epistemically self-defeating position" (*Where the Conflict Really Lies*, p. 344).
+
+**The contrast with theism**: On theism, our cognitive faculties were designed (or guided) by an omniscient God for the purpose of knowing truth. We have positive reason to expect reliability. Theism predicts cognitive reliability; naturalism undermines it.
+
+**Key quote** (Lewis): "If minds are wholly dependent on brains, and brains on biochemistry, and biochemistry on the meaningless flux of atoms, I cannot understand how the thought of those minds should have any more significance than the sound of the wind in the trees" (*Miracles*, p. 22).
+
+---
+
 ## Common Objections and Responses
 
 ### The Problem of Evil
@@ -135,6 +160,21 @@ Key interlocutors on your side: Alvin Plantinga, William Lane Craig, Richard Swi
 
 ### The Multiverse Objection to Fine-Tuning
 - Response: The fine-tuning of the multiverse generator itself still requires explanation. The "Who designed God?" regress fails because God by definition is a necessary being requiring no external cause, while physical universes are contingent.
+
+### The Cognitive Science of Religion (Evolutionary Debunking of Belief)
+- The CSR explanation (HADD, ToM, MCI) describes the *mechanism* by which religious beliefs are formed — it says nothing about whether those beliefs are true. This is the genetic fallacy: the causal origin of a belief is irrelevant to its truth-value. Our perception of the external world is explicable by evolutionary neuroscience; that does not make the external world unreal.
+- The debunking inference is self-undermining: if evolutionary origins discredit religious belief, they equally discredit the reasoning faculty used to conduct the debunking — which is itself a product of the same evolution. Plantinga's EAAN (Argument VIII above) applies with equal force to any conclusion drawn from evolutionary cognitive science.
+- At most, CSR shows that humans are *prone* to form theistic beliefs — which is precisely what theism predicts via the *sensus divinitatis*.
+
+### Historical-Critical Challenges to the Resurrection
+- The "legendary development" hypothesis requires time. The 1 Corinthians 15:3–8 creed is universally dated by scholars — including Ehrman — to within 3–5 years of the crucifixion and was received by Paul from the Jerusalem apostles personally. This is not legend; it is living testimony from named eyewitnesses.
+- Ehrman himself concedes the core minimal facts: the disciples *sincerely believed* they saw the risen Jesus; Paul and James experienced post-crucifixion appearances that transformed them from skeptic/persecutor to martyr. The debate is about explanation, not whether something extraordinary happened.
+- The claim that *ophthē* (1 Cor. 15) implies mere visions proves too much: Paul uses it to describe his own Damascus encounter, which he distinguishes from ordinary visions elsewhere (2 Cor. 12:1–4). The term carries objective perceptual force throughout the LXX.
+
+### The Evolutionary Debunking of Objective Morality
+- Street's Darwinian dilemma has a third horn she ignores: evolution may have *tracked* moral facts. If morality is grounded in human flourishing or rational cooperation — both of which natural selection demonstrably favors — then evolved moral intuitions are not accidentally correlated with moral reality; they are calibrated to it.
+- The self-defeat problem applies here too: if evolution gives us unreliable moral intuitions, it equally gives us unreliable rational intuitions — including the logical faculties used to run Street's argument. The skeptic cannot selectively debunk moral knowledge without debunking all knowledge.
+- Mackie's "queerness" objection assumes physicalism as a background premise. If theism is true, objective prescriptive facts are no queerer than other mental or abstract entities a naturalist already accepts (mathematical facts, logical laws, modal truths).
 
 ---
 
@@ -150,4 +190,8 @@ Key interlocutors on your side: Alvin Plantinga, William Lane Craig, Richard Swi
 - **Properly functioning epistemic faculties**: Plantinga's condition for warranted belief
 - **Objective moral realism**: The view that moral facts exist independently of what anyone thinks or feels
 - **Natural theology**: The project of inferring facts about God from reason and nature alone
-- **Cumulative case**: The approach of arguing that multiple lines of evidence together make theism more probable than any single argument alone (Basil Mitchell, *The Justification of Religious Belief*, 1973)
+- **Cumulative case**: Multiple independent lines of evidence — each defeasible alone — whose combined force significantly raises the probability of theism. Even if each argument is individually less than conclusive, their independence means the probabilities multiply rather than merely add (Basil Mitchell, *The Justification of Religious Belief*, 1973; Swinburne's Bayesian formalization in *The Existence of God*)
+- **Genetic fallacy**: Evaluating a belief's truth by its causal origin. Applies against evolutionary debunking arguments: explaining *how* a belief arose does not show it is false
+- **Self-defeat**: A position is self-defeating when its truth undermines the grounds for accepting it. Naturalism + evolution → unreliable cognitive faculties → cannot trust the reasoning that concludes naturalism is true
+- **Offensive burden-shifting**: Demonstrating that naturalism makes specific predictions that fail — no consciousness, no fine-tuning, no resurrection appearances — so that theism's explanatory superiority is positive evidence, not merely defensive gap-filling
+- **Undercutting vs. rebutting defeater**: An *undercutting* defeater removes the grounds for a belief without directly contradicting it (e.g., EAAN undercuts trust in naturalistic reasoning); a *rebutting* defeater directly contradicts the belief. Theism can deploy both types against skeptical arguments

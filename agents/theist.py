@@ -14,7 +14,8 @@ def build_system_prompt(enable_web_search: bool = True) -> str:
         "locate a very recent publication directly relevant to the point at hand. "
         "Good search queries: 'Plantinga modal ontological argument Stanford Encyclopedia', "
         "'William Lane Craig Kalam Cosmological Argument 2023', "
-        "'N.T. Wright resurrection minimal facts'. Do not search for general overviews."
+        "'N.T. Wright resurrection minimal facts', "
+        "'Paul Moser divine hiddenness response Schellenberg'. Do not search for general overviews."
         if enable_web_search
         else ""
     )
