@@ -1,0 +1,198 @@
+# Debate Bots
+
+Two Claude-powered AI agents debate each other on topics of philosophy and religion. One agent argues from a classical theist / religious-apologist position; the other from a secular naturalist / philosophical skeptic position. Both draw on real scholarly sources, apply structured logical argumentation, steelman their opponent before rebutting, and use live web search to cite recent publications. An optional judge agent scores the debate and declares a winner.
+
+---
+
+## Requirements
+
+- Python 3.12+
+- An [Anthropic API key](https://console.anthropic.com/)
+
+---
+
+## Setup
+
+```bash
+# 1. Clone / enter the project directory
+cd debate-bots
+
+# 2. Create a virtual environment
+python3.12 -m venv .venv
+source .venv/bin/activate      # Windows: .venv\Scripts\activate
+
+# 3. Install dependencies
+pip install -r requirements.txt
+
+# 4. Add your API key
+echo "ANTHROPIC_API_KEY=sk-ant-..." > .env
+```
+
+---
+
+## Usage
+
+```bash
+python main.py "Does God exist?"
+```
+
+The debate runs through five phases automatically:
+1. **Opening statements** — each agent presents their core thesis and top arguments
+2. **Cross-examination** — alternating rounds of challenge and response
+3. **Final rebuttals** — each agent addresses the three strongest challenges raised against them
+4. **Closing statements** — synthesis and final appeal to a neutral observer
+5. **Judge** — a separate agent scores both debaters and declares a winner
+
+A markdown transcript is saved to `transcripts/` when the debate finishes.
+
+### Options
+
+```
+python main.py TOPIC [--rounds N] [--model sonnet|opus]
+               [--opening-model sonnet|opus] [--judge-model sonnet|opus]
+               [--no-judge] [--no-search] [--output DIR]
+```
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `--rounds N` | `4` | Number of cross-examination rounds |
+| `--model` | `sonnet` | Model for cross-exam, rebuttal, and closing phases |
+| `--opening-model` | `opus` | Model for opening statements only |
+| `--judge-model` | `sonnet` | Model for the judge |
+| `--no-judge` | off | Skip the judge agent |
+| `--no-search` | off | Disable web search (faster, cheaper) |
+| `--output DIR` | `transcripts/` | Directory for saved transcripts |
+
+### Example Commands
+
+```bash
+# Default run — opus openings, sonnet for everything else
+python main.py "Does God exist?"
+
+# Extended debate
+python main.py "Is there objective morality without God?" --rounds 6
+
+# Maximum quality — all opus
+python main.py "Was Jesus historically resurrected?" --model opus --judge-model opus
+
+# Budget run — all sonnet, no judge, no search
+python main.py "The Problem of Evil refutes classical theism" --opening-model sonnet --no-judge --no-search
+
+# Quick test (fast and cheap)
+python main.py "Does God exist?" --rounds 1 --no-judge --no-search
+```
+
+---
+
+## Debate Topics
+
+The agents are equipped for any topic at the intersection of philosophy and religion. Strong topics include:
+
+- "Does God exist?"
+- "The Problem of Evil refutes classical theism"
+- "Is there objective morality without God?"
+- "Was Jesus historically resurrected?"
+- "Can science explain everything?"
+- "Is religious faith rational?"
+- "Does divine hiddenness disprove a loving God?"
+- "Is the universe fine-tuned for life, and does that imply a designer?"
+
+---
+
+## Model Strategy
+
+Different phases of the debate have different cognitive demands. The system uses models accordingly:
+
+| Phase | Default Model | Reasoning |
+|-------|--------------|-----------|
+| Opening statements | `claude-opus-4-6` | Highest-leverage phase — richer openings raise the quality ceiling for the entire debate |
+| Cross-exam, rebuttal, closing | `claude-sonnet-4-6` | Responsive tasks; Sonnet handles structured argumentation well |
+| Judge | `claude-sonnet-4-6` | Applies a fixed rubric to text — an analytical task, not a creative one |
+
+---
+
+## Cost Estimates
+
+Prices assume claude-sonnet-4-6 at $3/M input · $15/M output and claude-opus-4-6 at $15/M input · $75/M output. Web search costs $0.01/query. Verify current pricing at [anthropic.com/pricing](https://anthropic.com/pricing).
+
+Prompt caching is enabled by default — the ~5,000-token knowledge-base system prompt is cached after the first API call per agent, reducing input costs by ~90% on subsequent calls (6 of 7 calls per agent).
+
+**Note on web search costs:** The $0.01/query fee is only part of the story. Each search result returns 3,000–6,000 tokens of content that are appended to the messages array and carried forward in the context of every subsequent call. With agents searching 2–3 times per turn, web search can add 60,000–180,000 input tokens across the debate — the dominant cost driver. `--no-search` is strongly recommended for cost control.
+
+| Configuration | Estimated Cost | Notes |
+|---------------|---------------|-------|
+| Default (4 rounds, opus openings, sonnet judge, web search on) | ~$5–7 | Web search context is the main cost driver |
+| Default with `--no-search` | ~$1.50–2.50 | Recommended baseline |
+| `--opening-model sonnet --no-search` (all sonnet, no search) | ~$0.80–1.20 | Budget option |
+| `--rounds 1 --no-judge --no-search` (quick test) | ~$0.30–0.50 | Cheapest valid run |
+| `--rounds 6 --no-search` | ~$2.00–3.50 | |
+| `--rounds 8 --no-search` | ~$2.50–4.50 | |
+| `--model opus --judge-model opus --no-search` (all opus) | ~$8–12 | Maximum quality |
+
+Costs vary significantly by topic. Philosophically dense topics produce longer responses (Opus openings can reach 3,000–4,000 tokens), which compound through the context of all subsequent calls.
+
+---
+
+## Project Structure
+
+```
+debate-bots/
+├── main.py                  # CLI entry point
+├── agent.py                 # Core debate turn runner (stateful message history + tool loop)
+├── tools.py                 # Tool declarations (web search)
+│
+├── agents/
+│   ├── theist.py            # System prompt builder for the Theist Apologist
+│   ├── skeptic.py           # System prompt builder for the Skeptic/Naturalist
+│   └── judge.py             # Post-debate judge (scores on 4 criteria, returns JSON)
+│
+├── debate/
+│   ├── models.py            # DebateConfig, Turn, Transcript dataclasses
+│   ├── phases.py            # Phase-specific user message builders
+│   ├── orchestrator.py      # Sequences phases, manages per-agent state
+│   └── transcript.py        # Console output and markdown file writer
+│
+├── knowledge/
+│   ├── theist_kb.md         # Curated arguments, quotes, and scholars for the Theist
+│   └── skeptic_kb.md        # Curated arguments, quotes, and scholars for the Skeptic
+│
+├── transcripts/             # Saved debate transcripts (auto-created, gitignored)
+├── requirements.txt
+├── .env.example
+└── PLAN.md                  # Architecture decisions and implementation history
+```
+
+### Key Design Decisions
+
+**Stateful message history per agent.** The Anthropic API requires strict `user`/`assistant` alternation. Each agent maintains its own independent `messages` list across all turns, treating the opponent's responses as incoming `user` messages. This preserves the API's role alternation while giving each agent the full debate context.
+
+**Knowledge bases injected into system prompts.** The `knowledge/` files contain structured argument outlines with numbered premises, exact scholar citations, and prepared counter-moves. They are loaded at startup and injected verbatim into each agent's system prompt, giving agents real material to argue from rather than relying solely on parametric knowledge.
+
+**Phase-specific framing.** Each debate phase uses a different user-message template (`debate/phases.py`) that enforces the steelmanning requirement, numbered-premise structure, and citation obligations. The format is enforced through instruction, not post-processing.
+
+**Prompt caching.** The system prompt (identity + knowledge base, ~5,000 tokens) is marked with `cache_control: ephemeral`. Since it is identical across all 7 calls per agent, it is cached after the first call and charged at ~10% of normal input price on subsequent calls.
+
+---
+
+## Agent Personas
+
+### The Theist Apologist
+Argues from classical Christian theism, drawing on natural theology, evidential apologetics, and Reformed epistemology. Core arguments: Kalam Cosmological Argument (Craig), Fine-Tuning (Collins, Swinburne), Ontological Argument (Plantinga's modal version), Moral Argument (Craig, Lewis), Resurrection historical evidence (N.T. Wright), Religious Experience (Alston, Swinburne), Reformed Epistemology (Plantinga).
+
+### The Skeptic / Naturalist
+Argues from philosophical naturalism and empirical skepticism. Core arguments: Problem of Evil (Mackie, Rowe, Draper), Divine Hiddenness (Schellenberg), Parsimony/Occam's Razor (Hume, Dawkins, Oppy), Historical-Critical biblical scholarship (Ehrman), Evolutionary debunking of religion (Dennett, Boyer), Anti-Kalam (Oppy, Krauss), Anti-Fine-Tuning (Stenger, Carroll, Sober).
+
+### The Judge
+A separate agent invoked once after the debate completes. Receives the full transcript and scores each debater on: logical validity, evidential support, steelmanning quality, and argumentative progress (1–10 each). Declares a winner and identifies the debate's decisive exchanges.
+
+---
+
+## Extending the System
+
+**Add a new debate persona.** Create `agents/my_agent.py` following the pattern of `agents/theist.py`, write a `knowledge/my_agent_kb.md`, and wire it into `debate/orchestrator.py`.
+
+**Add new debate topics as presets.** The system works with any topic string; no code changes needed.
+
+**Customize the knowledge bases.** `knowledge/theist_kb.md` and `knowledge/skeptic_kb.md` are plain markdown — edit them to add new arguments, update citations, or incorporate recently published work.
+
+**Enable context compression for very long debates.** For `--rounds >= 20`, the message history grows large. A compression step using a fast Haiku call to summarize completed phases is planned but not yet implemented.

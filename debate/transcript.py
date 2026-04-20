@@ -1,0 +1,190 @@
+"""Console output and markdown file writing for debate transcripts."""
+
+import os
+import re
+from datetime import datetime
+from pathlib import Path
+
+from debate.models import Transcript, Turn
+
+_SPEAKER_DISPLAY = {
+    "theist": "The Theist Apologist",
+    "skeptic": "The Skeptic / Naturalist",
+}
+
+_PHASE_DISPLAY = {
+    "opening": "Opening Statement",
+    "cross_exam": "Cross-Examination",
+    "rebuttal": "Final Rebuttal",
+    "closing": "Closing Statement",
+}
+
+
+def _phase_header(turn: Turn) -> str:
+    phase_label = _PHASE_DISPLAY[turn.phase]
+    speaker_label = _SPEAKER_DISPLAY[turn.speaker]
+    if turn.phase == "cross_exam":
+        return f"## {phase_label} Round {turn.round_num} — {speaker_label}"
+    return f"## {phase_label} — {speaker_label}"
+
+
+def print_turn(turn: Turn) -> None:
+    """Print a single turn to the console with clear formatting."""
+    header = _phase_header(turn)
+    timestamp = turn.timestamp.strftime("%H:%M:%S")
+    separator = "=" * 70
+    print(f"\n{separator}")
+    print(f"{header}")
+    print(f"[{timestamp}]")
+    print(separator)
+    print(turn.content)
+
+
+def print_judge_result(result: dict) -> None:
+    """Print judge results to the console."""
+    separator = "=" * 70
+    print(f"\n{separator}")
+    print("## JUDGE'S VERDICT")
+    print(separator)
+
+    if "error" in result:
+        print(f"Judge error: {result['error']}")
+        if "raw" in result:
+            print(f"Raw output:\n{result['raw']}")
+        return
+
+    winner = result.get("winner", "unknown").upper()
+    print(f"\nWINNER: {winner}")
+    print(f"\n{result.get('winner_reasoning', '')}")
+
+    scores = result.get("scores", {})
+    if scores:
+        print("\nSCORES:")
+        print(f"{'Criterion':<25} {'Theist':>8} {'Skeptic':>8}")
+        print("-" * 45)
+        criteria = ["logical_validity", "evidential_support", "steelmanning", "argumentative_progress"]
+        labels = ["Logical Validity", "Evidential Support", "Steelmanning", "Argumentative Progress"]
+        for criterion, label in zip(criteria, labels):
+            t = scores.get("theist", {}).get(criterion, "?")
+            s = scores.get("skeptic", {}).get(criterion, "?")
+            print(f"{label:<25} {str(t):>8} {str(s):>8}")
+
+        t_total = sum(scores.get("theist", {}).get(c, 0) for c in criteria)
+        s_total = sum(scores.get("skeptic", {}).get(c, 0) for c in criteria)
+        print("-" * 45)
+        print(f"{'TOTAL':<25} {str(t_total):>8} {str(s_total):>8}")
+
+    print(f"\nANALYSIS:\n{result.get('analysis', '')}")
+
+    exchanges = result.get("decisive_exchanges", [])
+    if exchanges:
+        print("\nDECISIVE EXCHANGES:")
+        for i, exchange in enumerate(exchanges, 1):
+            print(f"  {i}. {exchange}")
+
+
+def save_transcript(transcript: Transcript) -> Path:
+    """Save the full debate transcript to a markdown file. Returns the file path."""
+    output_dir = Path(transcript.config.output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    # Sanitize topic for filename
+    safe_topic = re.sub(r"[^\w\s-]", "", transcript.config.topic.lower())
+    safe_topic = re.sub(r"[\s]+", "-", safe_topic.strip())[:50]
+    timestamp = transcript.started_at.strftime("%Y%m%d-%H%M%S")
+    filename = f"debate-{safe_topic}-{timestamp}.md"
+    filepath = output_dir / filename
+
+    lines = []
+    lines.append(f"# Debate: {transcript.config.topic}")
+    lines.append(f"**Date:** {transcript.started_at.strftime('%Y-%m-%d %H:%M:%S')}")
+    lines.append(f"**Cross-examination rounds:** {transcript.config.cross_exam_rounds}")
+    lines.append(
+        f"**Models:** Theist: `{transcript.config.model_theist}` | "
+        f"Skeptic: `{transcript.config.model_skeptic}` | "
+        f"Judge: `{transcript.config.model_judge}`"
+    )
+    lines.append(f"**Web search:** {'enabled' if transcript.config.enable_web_search else 'disabled'}")
+    lines.append("")
+    lines.append("---")
+    lines.append("")
+
+    prev_phase = None
+    prev_round = None
+    for turn in transcript.turns:
+        # Add section break between phases
+        if turn.phase != prev_phase or (turn.phase == "cross_exam" and turn.round_num != prev_round):
+            if prev_phase is not None:
+                lines.append("")
+                lines.append("---")
+                lines.append("")
+            prev_phase = turn.phase
+            prev_round = turn.round_num
+
+        header = _phase_header(turn)
+        lines.append(header)
+        lines.append(f"*{turn.timestamp.strftime('%H:%M:%S')}*")
+        lines.append("")
+        lines.append(turn.content)
+        lines.append("")
+
+    # Judge section
+    if transcript.judge_result:
+        result = transcript.judge_result
+        lines.append("")
+        lines.append("---")
+        lines.append("")
+        lines.append("## Judge's Verdict")
+        lines.append("")
+
+        if "error" in result:
+            lines.append(f"*Judge error: {result['error']}*")
+        else:
+            winner = result.get("winner", "unknown").capitalize()
+            lines.append(f"**Overall Winner:** {winner}")
+            lines.append("")
+            lines.append(result.get("winner_reasoning", ""))
+            lines.append("")
+
+            scores = result.get("scores", {})
+            if scores:
+                lines.append("**Scores:**")
+                lines.append("")
+                lines.append("| Criterion | Theist | Skeptic |")
+                lines.append("|-----------|--------|---------|")
+                criteria = [
+                    ("logical_validity", "Logical Validity"),
+                    ("evidential_support", "Evidential Support"),
+                    ("steelmanning", "Steelmanning Quality"),
+                    ("argumentative_progress", "Argumentative Progress"),
+                ]
+                for key, label in criteria:
+                    t = scores.get("theist", {}).get(key, "?")
+                    s = scores.get("skeptic", {}).get(key, "?")
+                    lines.append(f"| {label} | {t} | {s} |")
+                lines.append("")
+
+            lines.append(f"**Analysis:** {result.get('analysis', '')}")
+            lines.append("")
+
+            exchanges = result.get("decisive_exchanges", [])
+            if exchanges:
+                lines.append("**Decisive Exchanges:**")
+                for exchange in exchanges:
+                    lines.append(f"- {exchange}")
+
+    filepath.write_text("\n".join(lines), encoding="utf-8")
+    return filepath
+
+
+def build_transcript_text(transcript: Transcript) -> str:
+    """Build a plain-text version of the transcript for the judge."""
+    lines = [f"DEBATE TOPIC: {transcript.config.topic}", ""]
+    for turn in transcript.turns:
+        speaker = _SPEAKER_DISPLAY[turn.speaker]
+        phase = _PHASE_DISPLAY[turn.phase]
+        round_info = f" Round {turn.round_num}" if turn.phase == "cross_exam" else ""
+        lines.append(f"[{phase}{round_info} — {speaker}]")
+        lines.append(turn.content)
+        lines.append("")
+    return "\n".join(lines)
