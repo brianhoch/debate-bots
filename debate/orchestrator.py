@@ -1,5 +1,7 @@
 """Debate orchestrator — sequences phases and manages agent state."""
 
+import random
+
 from debate.models import DebateConfig, Transcript, Turn
 from debate.phases import build_user_message
 from debate.transcript import build_transcript_text, print_turn, print_judge_result, save_transcript
@@ -53,10 +55,10 @@ def run_debate(config: DebateConfig) -> Transcript:
 
     Flow:
     1. Build system prompts (injects knowledge bases)
-    2. Opening statements (theist first, then skeptic seeing theist's opening)
-    3. Cross-examination (N rounds: skeptic challenges → theist responds)
-    4. Final rebuttals (both agents)
-    5. Closing statements (both agents)
+    2. Opening statements (randomized speaker order)
+    3. Cross-examination (N rounds: challenger alternates each round, starting side randomized)
+    4. Final rebuttals (randomized speaker order)
+    5. Closing statements (randomized speaker order)
     6. Judge (optional)
     7. Save transcript
     """
@@ -76,28 +78,51 @@ def run_debate(config: DebateConfig) -> Transcript:
     theist_messages: list = []
     skeptic_messages: list = []
 
+    # Randomize speaker order for each phase independently to prevent structural bias
+    # favoring whichever side goes second (informational advantage) or last (recency advantage).
+    open_first = random.choice(["theist", "skeptic"])
+    cross_first = random.choice(["theist", "skeptic"])  # challenger in round 1; alternates each round
+    rebuttal_first = random.choice(["theist", "skeptic"])
+    close_first = random.choice(["theist", "skeptic"])
+
+    print(f"# Order — opening: {open_first} | cross-exam R1: {cross_first} | rebuttal: {rebuttal_first} | closing: {close_first}")
+
     # ── Phase 1: Opening Statements ────────────────────────────────────────
-    opening_model_theist = config.model_opening
-    opening_model_skeptic = config.model_opening
+    opening_model = config.model_opening
 
     print("\n[Phase 1/5] Opening Statements"
-          + (f" [{opening_model_theist}]" if opening_model_theist != config.model_theist else ""))
+          + (f" [{opening_model}]" if opening_model != config.model_theist else ""))
 
-    theist_opening = _run_turn(
-        phase="opening", speaker="theist", round_num=1,
-        topic=config.topic, opponent_last_turn=None,
-        messages=theist_messages, system_prompt=theist_sys,
-        model=opening_model_theist, max_tokens=config.max_tokens_opening,
-        tools=tools, transcript=transcript,
-    )
-
-    skeptic_opening = _run_turn(
-        phase="opening", speaker="skeptic", round_num=1,
-        topic=config.topic, opponent_last_turn=theist_opening,
-        messages=skeptic_messages, system_prompt=skeptic_sys,
-        model=opening_model_skeptic, max_tokens=config.max_tokens_opening,
-        tools=tools, transcript=transcript,
-    )
+    if open_first == "theist":
+        theist_opening = _run_turn(
+            phase="opening", speaker="theist", round_num=1,
+            topic=config.topic, opponent_last_turn=None,
+            messages=theist_messages, system_prompt=theist_sys,
+            model=opening_model, max_tokens=config.max_tokens_opening,
+            tools=tools, transcript=transcript,
+        )
+        skeptic_opening = _run_turn(
+            phase="opening", speaker="skeptic", round_num=1,
+            topic=config.topic, opponent_last_turn=theist_opening,
+            messages=skeptic_messages, system_prompt=skeptic_sys,
+            model=opening_model, max_tokens=config.max_tokens_opening,
+            tools=tools, transcript=transcript,
+        )
+    else:
+        skeptic_opening = _run_turn(
+            phase="opening", speaker="skeptic", round_num=1,
+            topic=config.topic, opponent_last_turn=None,
+            messages=skeptic_messages, system_prompt=skeptic_sys,
+            model=opening_model, max_tokens=config.max_tokens_opening,
+            tools=tools, transcript=transcript,
+        )
+        theist_opening = _run_turn(
+            phase="opening", speaker="theist", round_num=1,
+            topic=config.topic, opponent_last_turn=skeptic_opening,
+            messages=theist_messages, system_prompt=theist_sys,
+            model=opening_model, max_tokens=config.max_tokens_opening,
+            tools=tools, transcript=transcript,
+        )
 
     # ── Phase 2: Cross-Examination ─────────────────────────────────────────
     print(f"\n[Phase 2/5] Cross-Examination ({config.cross_exam_rounds} rounds)")
@@ -106,63 +131,109 @@ def run_debate(config: DebateConfig) -> Transcript:
     last_skeptic = skeptic_opening
 
     for round_num in range(1, config.cross_exam_rounds + 1):
-        print(f"  Round {round_num}/{config.cross_exam_rounds}...")
+        # Alternate who challenges first each round. cross_first names the challenger in round 1;
+        # subsequent rounds flip so neither side holds a persistent agenda-setting advantage.
+        challenger = cross_first if round_num % 2 == 1 else ("skeptic" if cross_first == "theist" else "theist")
+        print(f"  Round {round_num}/{config.cross_exam_rounds} (challenger: {challenger})...")
 
-        # Skeptic challenges theist's last statement
-        last_skeptic = _run_turn(
-            phase="cross_exam", speaker="skeptic", round_num=round_num,
-            topic=config.topic, opponent_last_turn=last_theist,
-            messages=skeptic_messages, system_prompt=skeptic_sys,
-            model=config.model_skeptic, max_tokens=config.max_tokens_turn,
-            tools=tools, transcript=transcript,
-        )
-
-        # Theist responds to skeptic's challenge
-        last_theist = _run_turn(
-            phase="cross_exam", speaker="theist", round_num=round_num,
-            topic=config.topic, opponent_last_turn=last_skeptic,
-            messages=theist_messages, system_prompt=theist_sys,
-            model=config.model_theist, max_tokens=config.max_tokens_turn,
-            tools=tools, transcript=transcript,
-        )
+        if challenger == "skeptic":
+            last_skeptic = _run_turn(
+                phase="cross_exam", speaker="skeptic", round_num=round_num,
+                topic=config.topic, opponent_last_turn=last_theist,
+                messages=skeptic_messages, system_prompt=skeptic_sys,
+                model=config.model_skeptic, max_tokens=config.max_tokens_turn,
+                tools=tools, transcript=transcript,
+            )
+            last_theist = _run_turn(
+                phase="cross_exam", speaker="theist", round_num=round_num,
+                topic=config.topic, opponent_last_turn=last_skeptic,
+                messages=theist_messages, system_prompt=theist_sys,
+                model=config.model_theist, max_tokens=config.max_tokens_turn,
+                tools=tools, transcript=transcript,
+            )
+        else:
+            last_theist = _run_turn(
+                phase="cross_exam", speaker="theist", round_num=round_num,
+                topic=config.topic, opponent_last_turn=last_skeptic,
+                messages=theist_messages, system_prompt=theist_sys,
+                model=config.model_theist, max_tokens=config.max_tokens_turn,
+                tools=tools, transcript=transcript,
+            )
+            last_skeptic = _run_turn(
+                phase="cross_exam", speaker="skeptic", round_num=round_num,
+                topic=config.topic, opponent_last_turn=last_theist,
+                messages=skeptic_messages, system_prompt=skeptic_sys,
+                model=config.model_skeptic, max_tokens=config.max_tokens_turn,
+                tools=tools, transcript=transcript,
+            )
 
     # ── Phase 3: Final Rebuttals ───────────────────────────────────────────
     print("\n[Phase 3/5] Final Rebuttals")
 
-    _run_turn(
-        phase="rebuttal", speaker="theist", round_num=1,
-        topic=config.topic, opponent_last_turn=last_skeptic,
-        messages=theist_messages, system_prompt=theist_sys,
-        model=config.model_theist, max_tokens=config.max_tokens_turn,
-        tools=NO_TOOLS, transcript=transcript,
-    )
-
-    _run_turn(
-        phase="rebuttal", speaker="skeptic", round_num=1,
-        topic=config.topic, opponent_last_turn=last_theist,
-        messages=skeptic_messages, system_prompt=skeptic_sys,
-        model=config.model_skeptic, max_tokens=config.max_tokens_turn,
-        tools=NO_TOOLS, transcript=transcript,
-    )
+    if rebuttal_first == "theist":
+        _run_turn(
+            phase="rebuttal", speaker="theist", round_num=1,
+            topic=config.topic, opponent_last_turn=last_skeptic,
+            messages=theist_messages, system_prompt=theist_sys,
+            model=config.model_theist, max_tokens=config.max_tokens_turn,
+            tools=NO_TOOLS, transcript=transcript,
+        )
+        _run_turn(
+            phase="rebuttal", speaker="skeptic", round_num=1,
+            topic=config.topic, opponent_last_turn=last_theist,
+            messages=skeptic_messages, system_prompt=skeptic_sys,
+            model=config.model_skeptic, max_tokens=config.max_tokens_turn,
+            tools=NO_TOOLS, transcript=transcript,
+        )
+    else:
+        _run_turn(
+            phase="rebuttal", speaker="skeptic", round_num=1,
+            topic=config.topic, opponent_last_turn=last_theist,
+            messages=skeptic_messages, system_prompt=skeptic_sys,
+            model=config.model_skeptic, max_tokens=config.max_tokens_turn,
+            tools=NO_TOOLS, transcript=transcript,
+        )
+        _run_turn(
+            phase="rebuttal", speaker="theist", round_num=1,
+            topic=config.topic, opponent_last_turn=last_skeptic,
+            messages=theist_messages, system_prompt=theist_sys,
+            model=config.model_theist, max_tokens=config.max_tokens_turn,
+            tools=NO_TOOLS, transcript=transcript,
+        )
 
     # ── Phase 4: Closing Statements ────────────────────────────────────────
     print("\n[Phase 4/5] Closing Statements")
 
-    _run_turn(
-        phase="closing", speaker="theist", round_num=1,
-        topic=config.topic, opponent_last_turn=None,
-        messages=theist_messages, system_prompt=theist_sys,
-        model=config.model_theist, max_tokens=config.max_tokens_closing,
-        tools=NO_TOOLS, transcript=transcript,
-    )
-
-    _run_turn(
-        phase="closing", speaker="skeptic", round_num=1,
-        topic=config.topic, opponent_last_turn=None,
-        messages=skeptic_messages, system_prompt=skeptic_sys,
-        model=config.model_skeptic, max_tokens=config.max_tokens_closing,
-        tools=NO_TOOLS, transcript=transcript,
-    )
+    if close_first == "theist":
+        _run_turn(
+            phase="closing", speaker="theist", round_num=1,
+            topic=config.topic, opponent_last_turn=None,
+            messages=theist_messages, system_prompt=theist_sys,
+            model=config.model_theist, max_tokens=config.max_tokens_closing,
+            tools=NO_TOOLS, transcript=transcript,
+        )
+        _run_turn(
+            phase="closing", speaker="skeptic", round_num=1,
+            topic=config.topic, opponent_last_turn=None,
+            messages=skeptic_messages, system_prompt=skeptic_sys,
+            model=config.model_skeptic, max_tokens=config.max_tokens_closing,
+            tools=NO_TOOLS, transcript=transcript,
+        )
+    else:
+        _run_turn(
+            phase="closing", speaker="skeptic", round_num=1,
+            topic=config.topic, opponent_last_turn=None,
+            messages=skeptic_messages, system_prompt=skeptic_sys,
+            model=config.model_skeptic, max_tokens=config.max_tokens_closing,
+            tools=NO_TOOLS, transcript=transcript,
+        )
+        _run_turn(
+            phase="closing", speaker="theist", round_num=1,
+            topic=config.topic, opponent_last_turn=None,
+            messages=theist_messages, system_prompt=theist_sys,
+            model=config.model_theist, max_tokens=config.max_tokens_closing,
+            tools=NO_TOOLS, transcript=transcript,
+        )
 
     # ── Phase 5: Judge ──────────────────────────────────────────────────────
     if config.enable_judge:

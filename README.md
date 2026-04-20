@@ -164,6 +164,8 @@ debate-bots/
 
 ### Key Design Decisions
 
+**Randomized turn order.** Early runs showed the skeptic winning by a consistent 2–3 points regardless of topic. Investigation identified three compounding structural biases: (1) the skeptic always opened second in opening statements, giving it full knowledge of the theist's committed positions before speaking; (2) the skeptic was always the first challenger in every cross-examination round, letting it set the agenda while the theist stayed reactive; (3) the skeptic always spoke last in rebuttals and closings, exploiting recency effects in the judge's scoring. These are not argument-quality differences — they are positional advantages that inflate the skeptic's score independent of the actual debate. The fix: speaker order is now randomized independently for each phase at the start of every run, and the cross-examination challenger alternates each round so neither side holds a persistent agenda-setting position. The randomly chosen orders are printed in the run header so transcripts remain reproducible if needed.
+
 **Stateful message history per agent.** The Anthropic API requires strict `user`/`assistant` alternation. Each agent maintains its own independent `messages` list across all turns, treating the opponent's responses as incoming `user` messages. This preserves the API's role alternation while giving each agent the full debate context.
 
 **Knowledge bases injected into system prompts.** The `knowledge/` files contain structured argument outlines with numbered premises, exact scholar citations, and prepared counter-moves. They are loaded at startup and injected verbatim into each agent's system prompt, giving agents real material to argue from rather than relying solely on parametric knowledge.
