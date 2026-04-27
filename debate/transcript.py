@@ -51,6 +51,83 @@ def _normalize_markdown(text: str) -> str:
         out.append(line)
     return '\n'.join(out)
 
+def _make_anchor(heading_text: str) -> str:
+    """
+    Convert heading text to a GitHub-compatible anchor fragment.
+
+    Algorithm (matches GitHub's cmark-gfm heading anchor generation):
+      1. Lowercase
+      2. Remove every character that is not alphanumeric, underscore, hyphen, or space
+      3. Replace each space individually with a hyphen (no collapsing of runs)
+
+    Step 3 is per-character, not per-run, so ' — ' (space em-dash space)
+    becomes '--' (the em-dash is stripped in step 2, each space becomes a hyphen).
+    """
+    text = heading_text.lower()
+    text = re.sub(r'[^\w\s-]', '', text)   # keep \w (alphanum + _), spaces, hyphens
+    text = text.strip().replace(' ', '-')   # each space → hyphen, preserving runs
+    return text
+
+
+def _build_toc(transcript) -> str:
+    """
+    Build a grouped, linked table of contents from the transcript structure.
+    Groups turns by phase; cross-exam rounds are collapsed to one line each.
+    Only links to h2-level structural headers.
+    """
+    lines = ["## Contents", ""]
+
+    if transcript.topic_brief:
+        lines.append("- [Pre-Debate Research Brief](#pre-debate-research-brief)")
+
+    opening = [t for t in transcript.turns if t.phase == "opening"]
+    if opening:
+        lines.append("- **Opening Statements**")
+        for t in opening:
+            label = _SPEAKER_DISPLAY[t.speaker]
+            anchor = _make_anchor(_phase_header(t).lstrip('#').strip())
+            lines.append(f"  - [{label}](#{anchor})")
+
+    cross = [t for t in transcript.turns if t.phase == "cross_exam"]
+    if cross:
+        by_round: dict = {}
+        for t in cross:
+            by_round.setdefault(t.round_num, []).append(t)
+        n = len(by_round)
+        lines.append(f"- **Cross-Examination** ({n} round{'s' if n != 1 else ''})")
+        for round_num in sorted(by_round):
+            parts = []
+            for t in by_round[round_num]:
+                label = _SPEAKER_DISPLAY[t.speaker]
+                anchor = _make_anchor(_phase_header(t).lstrip('#').strip())
+                parts.append(f"[{label}](#{anchor})")
+            lines.append(f"  - Round {round_num}: " + " · ".join(parts))
+
+    rebuttal = [t for t in transcript.turns if t.phase == "rebuttal"]
+    if rebuttal:
+        lines.append("- **Final Rebuttals**")
+        for t in rebuttal:
+            label = _SPEAKER_DISPLAY[t.speaker]
+            anchor = _make_anchor(_phase_header(t).lstrip('#').strip())
+            lines.append(f"  - [{label}](#{anchor})")
+
+    closing = [t for t in transcript.turns if t.phase == "closing"]
+    if closing:
+        lines.append("- **Closing Statements**")
+        for t in closing:
+            label = _SPEAKER_DISPLAY[t.speaker]
+            anchor = _make_anchor(_phase_header(t).lstrip('#').strip())
+            lines.append(f"  - [{label}](#{anchor})")
+
+    if transcript.readers_guide:
+        lines.append("- [Reader's Guide](#readers-guide)")
+
+    if transcript.judge_result and "error" not in transcript.judge_result:
+        lines.append("- [Judge's Verdict](#judges-verdict)")
+
+    return "\n".join(lines)
+
+
 _SPEAKER_DISPLAY = {
     "theist": "The Theist Apologist",
     "skeptic": "The Skeptic / Naturalist",
@@ -156,6 +233,8 @@ def save_transcript(transcript: Transcript) -> Path:
         f"**Pre-debate research:** {'enabled' if transcript.config.enable_research else 'disabled'}",
     ]
     lines.append("  \n".join(meta))
+    lines.append("")
+    lines.append(_build_toc(transcript))
     lines.append("")
     lines.append("---")
     lines.append("")
