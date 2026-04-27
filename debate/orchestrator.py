@@ -8,6 +8,7 @@ from debate.transcript import build_transcript_text, print_turn, print_judge_res
 from agents.theist import build_system_prompt as theist_prompt
 from agents.skeptic import build_system_prompt as skeptic_prompt
 from agents.judge import judge_debate
+from agents.guide import write_readers_guide
 from agent import run_debate_turn
 from tools import DEBATE_TOOLS, NO_TOOLS
 
@@ -236,14 +237,24 @@ def run_debate(config: DebateConfig) -> Transcript:
         )
 
     # ── Phase 5: Judge ──────────────────────────────────────────────────────
+    transcript_text = build_transcript_text(transcript)
+
     if config.enable_judge:
         print("\n[Phase 5/5] Judging...")
-        transcript_text = build_transcript_text(transcript)
         result = judge_debate(transcript_text, model=config.model_judge)
         transcript.judge_result = result
         print_judge_result(result)
     else:
         print("\n[Phase 5/5] Judge disabled — skipping.")
+
+    # ── Reader's Guide ──────────────────────────────────────────────────────
+    print("\n[Reader's Guide] Generating plain-English summary...")
+    guide = write_readers_guide(transcript_text, topic=config.topic, model=config.model_judge)
+    transcript.readers_guide = guide
+    print("\n" + "=" * 70)
+    print("READER'S GUIDE")
+    print("=" * 70)
+    print(guide)
 
     # ── Save ────────────────────────────────────────────────────────────────
     filepath = save_transcript(transcript)

@@ -109,14 +109,41 @@ def save_transcript(transcript: Transcript) -> Path:
     lines.append("---")
     lines.append("")
 
+    _PHASE_INTROS = {
+        "opening": (
+            "*Each debater presents their core case from scratch — no response to the "
+            "opponent yet. This is where each side lays out the arguments they'll defend "
+            "for the rest of the debate.*"
+        ),
+        "cross_exam": (
+            "*The debaters now take turns challenging and responding to each other. "
+            "Each response begins with a steelman — a fair summary of the opponent's "
+            "strongest point — before pushing back.*"
+        ),
+        "rebuttal": (
+            "*Each debater addresses the three most serious challenges raised against "
+            "their position during cross-examination. No new arguments — just a direct "
+            "reckoning with what the opponent landed.*"
+        ),
+        "closing": (
+            "*Each debater makes their final appeal. They assess what was established, "
+            "acknowledge the strongest point made against them, and explain why a "
+            "thoughtful observer should find their side more compelling.*"
+        ),
+    }
+
     prev_phase = None
     prev_round = None
     for turn in transcript.turns:
-        # Add section break between phases
+        # Add section break and phase intro between phases
         if turn.phase != prev_phase or (turn.phase == "cross_exam" and turn.round_num != prev_round):
             if prev_phase is not None:
                 lines.append("")
                 lines.append("---")
+                lines.append("")
+            # Print phase intro once per phase (not per cross-exam round)
+            if turn.phase != prev_phase:
+                lines.append(_PHASE_INTROS[turn.phase])
                 lines.append("")
             prev_phase = turn.phase
             prev_round = turn.round_num
@@ -126,6 +153,19 @@ def save_transcript(transcript: Transcript) -> Path:
         lines.append(f"*{turn.timestamp.strftime('%H:%M:%S')}*")
         lines.append("")
         lines.append(turn.content)
+        lines.append("")
+
+    # Reader's guide section
+    if transcript.readers_guide:
+        lines.append("")
+        lines.append("---")
+        lines.append("")
+        lines.append("## Reader's Guide")
+        lines.append("")
+        lines.append("*A plain-English companion for readers who are curious about philosophy "
+                     "and religion but aren't specialists.*")
+        lines.append("")
+        lines.append(transcript.readers_guide)
         lines.append("")
 
     # Judge section

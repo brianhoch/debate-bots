@@ -255,3 +255,17 @@ For `--rounds >= 20`: after each phase boundary, optionally compress phase histo
 | Quick test (1 round, no judge, no search) | ~$0.30–0.50 |
 
 **Recommendation:** `--no-search` is strongly advised for cost control. The agents' knowledge bases already provide substantial scholarly material; web search adds citations at high token cost. Reserve web search for runs where current/recent publications are specifically needed.
+
+---
+
+### 4. Accessibility Improvements (non-expert readers)
+
+**What changed:** Three changes to make debates readable for people interested in philosophy and religion but not academic specialists:
+
+1. **Technical term glosses** (`agents/theist.py`, `agents/skeptic.py`): Added a FORMAT REQUIREMENT (#5) to both agent system prompts instructing them to define technical terms (e.g., "modal ontological argument," "Bayes factor") in a parenthetical on first use.
+
+2. **Cross-exam readability hooks** (`debate/phases.py`): Added two requirements to cross-examination turns: (a) a plain-English "stake-setter" sentence opening each turn naming the central question in jargon-free terms; (b) at least one concrete analogy or real-world example per turn to give non-specialists a foothold.
+
+3. **Reader's guide agent** (`agents/guide.py`): A new post-debate agent (one Sonnet call, ~$0.01) that reads the full transcript and writes a ~400-word plain-English companion covering: what the debate was really about, the 2–3 key exchanges, each side's strongest moment, and what remains genuinely open. Appended to both the console output and the saved markdown transcript.
+
+**Option 5 — Phase intro annotations** (`debate/transcript.py`): Brief italic context paragraphs inserted once per phase in the saved markdown, explaining what each phase is and what to look for. Pure formatting change, no API cost. The intro fires on phase transitions (not per cross-exam round), so cross-exam gets one intro regardless of the number of rounds.

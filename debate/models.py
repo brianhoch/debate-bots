@@ -39,4 +39,5 @@ class Transcript:
     config: DebateConfig
     turns: list = field(default_factory=list)
     judge_result: dict | None = None
+    readers_guide: str | None = None
     started_at: datetime = field(default_factory=datetime.now)
