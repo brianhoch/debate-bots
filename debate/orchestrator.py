@@ -9,6 +9,7 @@ from agents.theist import build_system_prompt as theist_prompt
 from agents.skeptic import build_system_prompt as skeptic_prompt
 from agents.judge import judge_debate
 from agents.guide import write_readers_guide
+from research import research_topic
 from agent import run_debate_turn
 from tools import DEBATE_TOOLS, NO_TOOLS
 
@@ -71,9 +72,18 @@ def run_debate(config: DebateConfig) -> Transcript:
     print(f"# Rounds: {config.cross_exam_rounds} | Web search: {config.enable_web_search} | Judge: {config.enable_judge}")
     print(f"{'#' * 70}")
 
+    # Pre-debate research: fetch a neutral scholarly brief for this specific topic.
+    # Both agents receive the same brief, guaranteeing equal access to the same sources.
+    topic_brief = None
+    if config.enable_research:
+        print("\n[Pre-debate] Researching topic against scholarly sources (SEP, PhilPapers)...")
+        topic_brief = research_topic(config.topic, model=config.model_theist)
+        transcript.topic_brief = topic_brief
+        print("[Pre-debate] Research complete.\n")
+
     # Build system prompts
-    theist_sys = theist_prompt(enable_web_search=config.enable_web_search)
-    skeptic_sys = skeptic_prompt(enable_web_search=config.enable_web_search)
+    theist_sys = theist_prompt(enable_web_search=config.enable_web_search, topic_brief=topic_brief)
+    skeptic_sys = skeptic_prompt(enable_web_search=config.enable_web_search, topic_brief=topic_brief)
 
     # Per-agent persistent message histories
     theist_messages: list = []

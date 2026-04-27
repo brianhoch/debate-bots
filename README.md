@@ -45,6 +45,7 @@ The debate runs through five phases automatically:
 
 A markdown transcript is saved to `transcripts/` when the debate finishes. Each transcript includes:
 
+- **Pre-debate research brief** — a neutral scholarly summary (from Stanford Encyclopedia of Philosophy and PhilPapers) on the specific debate topic, provided identically to both agents before the debate starts and reproduced at the top of the transcript for the reader's reference
 - **Phase introductions** — a brief plain-English description of what each phase is and what to look for, so the structure is clear to first-time readers
 - **Reader's guide** — a ~400-word plain-English companion generated after the debate, covering what the debate was really about, the key exchanges, each side's strongest moment, and what remains genuinely open
 
@@ -63,7 +64,8 @@ python main.py TOPIC [--rounds N] [--model sonnet|opus]
 | `--opening-model` | `opus` | Model for opening statements only |
 | `--judge-model` | `sonnet` | Model for the judge |
 | `--no-judge` | off | Skip the judge agent |
-| `--no-search` | off | Disable web search (faster, cheaper) |
+| `--no-research` | off | Skip pre-debate topic research (uses static knowledge bases only) |
+| `--no-search` | off | Disable web search during debate turns (faster, cheaper) |
 | `--output DIR` | `transcripts/` | Directory for saved transcripts |
 
 ### Example Commands
@@ -144,6 +146,7 @@ debate-bots/
 ├── agent.py                 # Core debate turn runner (stateful message history + tool loop)
 ├── tools.py                 # Tool declarations (web search)
 │
+├── research.py              # Pre-debate topic research (SEP, PhilPapers — equal brief for both agents)
 ├── agents/
 │   ├── theist.py            # System prompt builder for the Theist Apologist
 │   ├── skeptic.py           # System prompt builder for the Skeptic/Naturalist
@@ -179,6 +182,8 @@ debate-bots/
 **Phase-specific framing.** Each debate phase uses a different user-message template (`debate/phases.py`) that enforces the steelmanning requirement, numbered-premise structure, and citation obligations. The format is enforced through instruction, not post-processing.
 
 **Prompt caching.** The system prompt (identity + knowledge base, ~5,000 tokens) is marked with `cache_control: ephemeral`. Since it is identical across all 7 calls per agent, it is cached after the first call and charged at ~10% of normal input price on subsequent calls.
+
+**Pre-debate topic research.** Before the debate starts, a neutral researcher agent queries the Stanford Encyclopedia of Philosophy and PhilPapers for the specific debate topic and produces a structured brief covering the core question, key positions and their defenders, the strongest arguments on each side, core terminology, and recent scholarship. The same brief is injected verbatim into both agents' system prompts alongside their static knowledge bases, guaranteeing equal access to equally reputable sources regardless of the topic. This is particularly valuable for topics not well-covered by the static knowledge bases. The brief is also reproduced at the top of the saved transcript. Use `--no-research` to skip this step and rely on the static knowledge bases only.
 
 **Accessibility for non-specialist readers.** The system is designed so debates are readable by people who are curious about philosophy and religion but are not academic scholars. Four measures work together: (1) agents are instructed to define technical terms (e.g., "modal ontological argument," "Bayes factor") in a parenthetical on first use; (2) each cross-examination turn opens with a plain-English sentence naming the central question at stake; (3) each cross-examination turn must include at least one concrete analogy or real-world example; (4) a reader's guide agent runs after the debate and produces a ~400-word plain-English companion covering what the debate was about, the key exchanges, each side's strongest moment, and what remains open. The saved markdown transcript also includes brief italic phase introductions explaining what each phase is before it begins.
 

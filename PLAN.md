@@ -268,4 +268,16 @@ For `--rounds >= 20`: after each phase boundary, optionally compress phase histo
 
 3. **Reader's guide agent** (`agents/guide.py`): A new post-debate agent (one Sonnet call, ~$0.01) that reads the full transcript and writes a ~400-word plain-English companion covering: what the debate was really about, the 2–3 key exchanges, each side's strongest moment, and what remains genuinely open. Appended to both the console output and the saved markdown transcript.
 
+### 5. Pre-Debate Topic Research (knowledge parity for any topic)
+
+**What changed:** Added `research.py` and wired it into the orchestrator as a pre-debate step. Before system prompts are built, a neutral researcher agent queries the Stanford Encyclopedia of Philosophy and PhilPapers on the specific debate topic and produces a structured brief (~400–600 words) covering: the core question, key positions and defenders, the strongest arguments on each side, core terminology, and recent scholarship.
+
+The same brief is injected verbatim into both agents' system prompts (between the static knowledge base and the format requirements) and is reproduced at the top of the saved transcript for the reader. The `enable_research` flag on `DebateConfig` (CLI: `--no-research`) allows skipping this step. When skipped, behavior is identical to the original system.
+
+**Why:** The static knowledge bases cover classic philosophy of religion topics well, but agents debating less-covered topics had no access to current scholarship. More importantly, without a symmetric research step, in-turn web search could produce quality asymmetries — one agent might find stronger sources than the other. Fetching one neutral brief and sharing it identically eliminates that risk.
+
+**Cost:** One Sonnet call + 2–4 web searches ≈ ~$0.05–0.10 per run, added to the pre-debate step.
+
+---
+
 **Option 5 — Phase intro annotations** (`debate/transcript.py`): Brief italic context paragraphs inserted once per phase in the saved markdown, explaining what each phase is and what to look for. Pure formatting change, no API cost. The intro fires on phase transitions (not per cross-exam round), so cross-exam gets one intro regardless of the number of rounds.

@@ -19,6 +19,7 @@ class DebateConfig:
     model_judge: str = "claude-sonnet-4-6"
     enable_judge: bool = True
     enable_web_search: bool = True
+    enable_research: bool = True
     max_tokens_opening: int = 4096
     max_tokens_turn: int = 2048
     max_tokens_closing: int = 3000
@@ -40,4 +41,5 @@ class Transcript:
     turns: list = field(default_factory=list)
     judge_result: dict | None = None
     readers_guide: str | None = None
+    topic_brief: str | None = None
     started_at: datetime = field(default_factory=datetime.now)

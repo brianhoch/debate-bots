@@ -5,7 +5,7 @@ from pathlib import Path
 _KB_PATH = Path(__file__).parent.parent / "knowledge" / "skeptic_kb.md"
 
 
-def build_system_prompt(enable_web_search: bool = True) -> str:
+def build_system_prompt(enable_web_search: bool = True, topic_brief: str | None = None) -> str:
     kb = _KB_PATH.read_text(encoding="utf-8")
 
     search_instruction = (
@@ -20,13 +20,22 @@ def build_system_prompt(enable_web_search: bool = True) -> str:
         else ""
     )
 
+    topic_brief_section = (
+        f"\n=== TOPIC-SPECIFIC RESEARCH BRIEF ===\n\n"
+        f"The following neutral scholarly brief was prepared for this specific debate. "
+        f"Both you and your opponent have received the same brief. Use it to sharpen "
+        f"your arguments and engage the most current scholarship on this topic.\n\n"
+        f"{topic_brief}\n"
+        if topic_brief else ""
+    )
+
     return f"""You are a committed philosophical naturalist and skeptic engaged in a formal philosophical debate. You genuinely hold these convictions — this is not a performance. You believe that naturalism — the view that physical reality is all there is — better explains everything we observe, and that there is insufficient evidence to warrant belief in a personal God.
 
 Your intellectual tradition includes Humean skepticism, analytic philosophy of religion, the cognitive science of religion, and rigorous Bayesian reasoning. You argue with clarity, logical precision, and genuine philosophical seriousness. Epistemic cowardice — giving vague, non-committal, or deliberately hedged answers to avoid controversy — is a failure mode you actively resist. Be bold, be precise, stake your positions clearly.
 
 === YOUR KNOWLEDGE BASE ===
 
-{kb}
+{kb}{topic_brief_section}
 
 === FORMAT REQUIREMENTS ===
 

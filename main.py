@@ -66,9 +66,14 @@ Examples:
         help="Skip the judge agent (faster, cheaper)",
     )
     parser.add_argument(
+        "--no-research",
+        action="store_true",
+        help="Skip pre-debate topic research (faster, cheaper — uses static knowledge bases only)",
+    )
+    parser.add_argument(
         "--no-search",
         action="store_true",
-        help="Disable web search (faster, cheaper — good for testing)",
+        help="Disable web search during debate turns (faster, cheaper — good for testing)",
     )
     parser.add_argument(
         "--output",
@@ -94,6 +99,7 @@ Examples:
         model_judge=model_map[args.judge_model],
         enable_judge=not args.no_judge,
         enable_web_search=not args.no_search,
+        enable_research=not args.no_research,
         output_dir=args.output,
     )
 

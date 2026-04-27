@@ -105,9 +105,24 @@ def save_transcript(transcript: Transcript) -> Path:
         f"Judge: `{transcript.config.model_judge}`"
     )
     lines.append(f"**Web search:** {'enabled' if transcript.config.enable_web_search else 'disabled'}")
+    lines.append(f"**Pre-debate research:** {'enabled' if transcript.config.enable_research else 'disabled'}")
     lines.append("")
     lines.append("---")
     lines.append("")
+
+    # Topic brief section — placed before the debate begins
+    if transcript.topic_brief:
+        lines.append("## Pre-Debate Research Brief")
+        lines.append("")
+        lines.append(
+            "*The following neutral scholarly brief was prepared before the debate and "
+            "provided verbatim to both agents. It is reproduced here for the reader's reference.*"
+        )
+        lines.append("")
+        lines.append(transcript.topic_brief)
+        lines.append("")
+        lines.append("---")
+        lines.append("")
 
     _PHASE_INTROS = {
         "opening": (
