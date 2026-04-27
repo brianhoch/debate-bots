@@ -7,6 +7,50 @@ from pathlib import Path
 
 from debate.models import Transcript, Turn
 
+
+def _normalize_markdown(text: str) -> str:
+    """
+    Enforce strict CommonMark compliance in agent-generated text.
+
+    Three fixes applied in a single pass:
+    1. Demote headings by two levels so agent content sits correctly under
+       the structural h2 phase headers the transcript writer produces.
+       # → ###, ## → ####, ### → ##### (capped at ######).
+    2. Insert a blank line before an unordered list block when the preceding
+       line is non-empty and not already a list item or heading — CommonMark
+       requires a blank line to separate a paragraph from a following list.
+    3. Insert a blank line between adjacent lines that both start with '**'
+       (bold-labelled paragraphs) so they render as separate paragraphs
+       rather than collapsing into a single run-on line.
+    """
+    source = text.split('\n')
+    out = []
+    for i, line in enumerate(source):
+        # Rule 1: demote headings.
+        if line.startswith('#'):
+            level = len(line) - len(line.lstrip('#'))
+            new_level = min(level + 2, 6)
+            line = '#' * new_level + line[level:]
+
+        if i > 0:
+            prev = out[-1]  # use already-processed previous line
+            prev_blank = not prev.strip()
+            prev_heading = prev.startswith('#')
+            prev_list = prev.startswith('- ') or prev.startswith('* ')
+
+            is_list = line.startswith('- ') or line.startswith('* ')
+            is_bold_label = line.startswith('**')
+
+            # Rule 2: blank line before the start of a list block.
+            if is_list and not prev_list and not prev_blank and not prev_heading:
+                out.append('')
+            # Rule 3: blank line between adjacent bold-labelled lines.
+            elif is_bold_label and prev.startswith('**') and not prev_blank:
+                out.append('')
+
+        out.append(line)
+    return '\n'.join(out)
+
 _SPEAKER_DISPLAY = {
     "theist": "The Theist Apologist",
     "skeptic": "The Skeptic / Naturalist",
@@ -97,15 +141,21 @@ def save_transcript(transcript: Transcript) -> Path:
 
     lines = []
     lines.append(f"# Debate: {transcript.config.topic}")
-    lines.append(f"**Date:** {transcript.started_at.strftime('%Y-%m-%d %H:%M:%S')}")
-    lines.append(f"**Cross-examination rounds:** {transcript.config.cross_exam_rounds}")
-    lines.append(
-        f"**Models:** Theist: `{transcript.config.model_theist}` | "
-        f"Skeptic: `{transcript.config.model_skeptic}` | "
-        f"Judge: `{transcript.config.model_judge}`"
-    )
-    lines.append(f"**Web search:** {'enabled' if transcript.config.enable_web_search else 'disabled'}")
-    lines.append(f"**Pre-debate research:** {'enabled' if transcript.config.enable_research else 'disabled'}")
+    lines.append("")
+    # Two trailing spaces on each line = CommonMark hard line break (<br>),
+    # keeping all metadata in one visual block without merging into one paragraph.
+    meta = [
+        f"**Date:** {transcript.started_at.strftime('%Y-%m-%d %H:%M:%S')}",
+        f"**Rounds:** {transcript.config.cross_exam_rounds}",
+        (
+            f"**Models:** Theist: `{transcript.config.model_theist}` | "
+            f"Skeptic: `{transcript.config.model_skeptic}` | "
+            f"Judge: `{transcript.config.model_judge}`"
+        ),
+        f"**Web search:** {'enabled' if transcript.config.enable_web_search else 'disabled'}",
+        f"**Pre-debate research:** {'enabled' if transcript.config.enable_research else 'disabled'}",
+    ]
+    lines.append("  \n".join(meta))
     lines.append("")
     lines.append("---")
     lines.append("")
@@ -119,7 +169,7 @@ def save_transcript(transcript: Transcript) -> Path:
             "provided verbatim to both agents. It is reproduced here for the reader's reference.*"
         )
         lines.append("")
-        lines.append(transcript.topic_brief)
+        lines.append(_normalize_markdown(transcript.topic_brief))
         lines.append("")
         lines.append("---")
         lines.append("")
@@ -167,7 +217,7 @@ def save_transcript(transcript: Transcript) -> Path:
         lines.append(header)
         lines.append(f"*{turn.timestamp.strftime('%H:%M:%S')}*")
         lines.append("")
-        lines.append(turn.content)
+        lines.append(_normalize_markdown(turn.content))
         lines.append("")
 
     # Reader's guide section
@@ -180,7 +230,7 @@ def save_transcript(transcript: Transcript) -> Path:
         lines.append("*A plain-English companion for readers who are curious about philosophy "
                      "and religion but aren't specialists.*")
         lines.append("")
-        lines.append(transcript.readers_guide)
+        lines.append(_normalize_markdown(transcript.readers_guide))
         lines.append("")
 
     # Judge section
@@ -225,8 +275,10 @@ def save_transcript(transcript: Transcript) -> Path:
             exchanges = result.get("decisive_exchanges", [])
             if exchanges:
                 lines.append("**Decisive Exchanges:**")
+                lines.append("")
                 for exchange in exchanges:
                     lines.append(f"- {exchange}")
+                lines.append("")
 
     filepath.write_text("\n".join(lines), encoding="utf-8")
     return filepath
@@ -240,6 +292,6 @@ def build_transcript_text(transcript: Transcript) -> str:
         phase = _PHASE_DISPLAY[turn.phase]
         round_info = f" Round {turn.round_num}" if turn.phase == "cross_exam" else ""
         lines.append(f"[{phase}{round_info} — {speaker}]")
-        lines.append(turn.content)
+        lines.append(_normalize_markdown(turn.content))
         lines.append("")
     return "\n".join(lines)
